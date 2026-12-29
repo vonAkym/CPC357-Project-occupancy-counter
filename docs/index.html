@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Occupancy dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23257de0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--page:#eceff1;--surface:#ffffff;--ink:#191919;--ink-2:#5c6166;--line:#dfe3e6;--empty:#dde3e8;--series:#257de0;--wash:rgba(37,125,224,.12);--good:#0aac23;--warning:#fbb315;--critical:#dc3c3d}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#101214;--surface:#191919;--ink:#efefef;--ink-2:#a3a8ad;--line:#303336;--empty:#34393e;--series:#338ced;--wash:rgba(51,140,237,.16)}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;padding:20px 16px 48px}
+main{max-width:1040px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:22px;line-height:1.25}
+h2{font-size:17px;line-height:1.3}
+header{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between}
+.quiet{color:var(--ink-2);font-size:14px}
+.card{background:var(--surface);border-radius:12px;padding:20px;min-width:0}
+.notice{border-left:4px solid var(--warning);border-radius:0;padding:12px 16px;background:var(--surface);font-size:15px}
+.notice a{color:inherit}
+[hidden]{display:none!important}
+#now{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,1.5fr);gap:20px 36px;align-items:center}
+#count{font-size:112px;line-height:.95;font-weight:700;letter-spacing:-.03em}
+#count.long{font-size:84px}
+#status{display:inline-flex;align-items:center;gap:10px;font-size:26px;font-weight:700;margin-top:8px}
+#status svg{width:26px;height:26px;flex:none}
+#advice{margin-top:6px;max-width:34ch}
+#now>div{min-width:0}
+#seats{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;max-width:440px}
+#seats i{aspect-ratio:1;border-radius:50%;background:var(--empty);transition:background .3s}
+#seats i.on{background:var(--series)}
+#meter{height:20px;border-radius:10px;background:var(--empty);overflow:hidden}
+#meter b{display:block;height:100%;background:var(--series);transition:width .3s}
+#full{margin-top:12px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tiles .card{padding:16px 20px}
+.tiles strong{display:block;font-size:30px;line-height:1.2}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;margin-bottom:8px}
+label{display:flex;align-items:center;gap:8px;font-size:15px}
+input[type=date]{font:inherit;color:inherit;background:transparent;border:1px solid var(--ink-2);border-radius:8px;padding:5px 8px}
+:focus-visible{outline:3px solid var(--series);outline-offset:2px}
+.plot{position:relative}
+.plot svg{display:block;width:100%;height:auto;overflow:visible}
+.plot text{fill:var(--ink-2);font-size:12px}
+.plot text.v{fill:var(--ink);font-weight:700}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.35;padding:6px 9px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%)}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--ink-2);font-weight:400}
+td.n,th.n{text-align:right;padding-right:0}
+#log td:nth-child(2),#log th:nth-child(2){text-align:left}
+details summary{cursor:pointer;font-size:14px;color:var(--ink-2);margin-top:10px}
+.scroll{max-height:300px;overflow:auto}
+@media (max-width:760px){#now,.pair{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}#count{font-size:92px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="room">Occupancy dashboard</h1>
+    <p class="quiet" id="device" role="status">Loading…</p>
+  </header>
+  <p class="notice" id="notice" hidden></p>
+
+  <section class="card" id="now" aria-label="Right now">
+    <div>
+      <p class="quiet">People inside now</p>
+      <p id="count">–</p>
+      <p id="status"></p>
+      <p id="advice"></p>
+    </div>
+    <div>
+      <div id="seats" aria-hidden="true"></div>
+      <div id="meter" aria-hidden="true" hidden><b></b></div>
+      <p class="quiet" id="full"></p>
+    </div>
+  </section>
+
+  <div class="head" style="margin:8px 0 0">
+    <h2 id="dayTitle">Today</h2>
+    <label>Show day <input type="date" id="day"></label>
+  </div>
+
+  <section class="tiles" aria-label="Day summary">
+    <div class="card"><p class="quiet">Entries</p><strong id="tIn">–</strong></div>
+    <div class="card"><p class="quiet">Exits</p><strong id="tOut">–</strong></div>
+    <div class="card"><p class="quiet">Most people at once</p><strong id="tPeak">–</strong><p class="quiet" id="tPeakAt"></p></div>
+    <div class="card"><p class="quiet">Busiest hour for entries</p><strong id="tHour">–</strong><p class="quiet" id="tHourN"></p></div>
+  </section>
+
+  <section class="card">
+    <h2>People inside through the day</h2>
+    <div class="plot" id="line"></div>
+  </section>
+
+  <div class="pair">
+    <section class="card">
+      <h2>Entries per hour</h2>
+      <div class="plot" id="bars"></div>
+      <details><summary>Show as a table</summary><div class="scroll"><table id="barsT"></table></div></details>
+    </section>
+    <section class="card">
+      <h2>Usual busy hours</h2>
+      <p class="quiet" id="usualNote"></p>
+      <div class="plot" id="usual"></div>
+      <details><summary>Show as a table</summary><div class="scroll"><table id="usualT"></table></div></details>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Latest crossings</h2>
+    <div class="scroll"><table id="log"></table></div>
+  </section>
+  <p class="quiet">Counted by two infrared sensors at the door. No camera is used, and nothing is stored that identifies a person.</p>
+</main>
+
+<script src="config.js"></script>
+<script>
+(() => {
+const cfg = window.OCCUPANCY_CONFIG || {};
+const demo = new URLSearchParams(location.search).has("demo");
+const TZ = "Asia/Kuala_Lumpur", OFFSET = 8 * 3600e3, HOUR = 3600e3;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const today = () => new Date(Date.now() + OFFSET).toISOString().slice(0, 10);
+const dayStart = d => Date.parse(d + "T00:00:00+08:00");
+const clock = (t, s) => new Date(t).toLocaleTimeString("en-MY", {timeZone: TZ, hour: "numeric", minute: "2-digit", ...(s ? {second: "2-digit"} : {})});
+const hourName = h => (h % 12 || 12) + (h % 24 < 12 ? " am" : " pm");
+const hourRange = h => hourName(h) + " to " + hourName(h + 1);
+
+// ---- Data ---------------------------------------------------------------
+async function call(path, body) {
+  const r = await fetch(cfg.url.replace(/\/$/, "") + "/rest/v1/" + path, {
+    method: body ? "POST" : "GET", cache: "no-store",
+    headers: {apikey: cfg.key, ...(body ? {"Content-Type": "application/json"} : {})},
+    body: body && JSON.stringify(body)});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "HTTP " + r.status);
+  return r.json();
+}
+const live = {
+  room: async () => (await call("rooms?select=*&id=eq." + encodeURIComponent(cfg.room)))[0],
+  async crossings(day) {
+    const from = new Date(dayStart(day)).toISOString(), to = new Date(dayStart(day) + 24 * HOUR).toISOString();
+    const all = [], page = 1000;
+    for (;;) {
+      const rows = await call(`crossings?select=id,direction,count_after,crossed_at&room_id=eq.${encodeURIComponent(cfg.room)}` +
+        `&crossed_at=gte.${from}&crossed_at=lt.${to}&order=crossed_at,id&limit=${page}&offset=${all.length}`);
+      all.push(...rows);
+      if (rows.length < page) return all;
+    }
+  },
+  hourly: day => call("rpc/hourly_summary", {p_room: cfg.room, p_day: day}),
+  usual: () => call("rpc/busy_hours", {p_room: cfg.room, p_days: 7})
+};
+
+// Made-up data, only used when the page is opened with ?demo
+const sample = (() => {
+  const shape = [0,0,0,0,0,0,0,1,4,8,12,14,11,13,16,17,14,9,6,8,11,7,3,0], days = {};
+  function build(day) {
+    if (days[day]) return days[day];
+    let seed = +day.replace(/-/g, "") % 9973, n = 0, id = 0;
+    const rnd = () => (seed = (seed * 48271 + 11) % 2147483647) / 2147483647;
+    const out = [];
+    for (let m = 7 * 60; m < 24 * 60; m += 2 + rnd() * 5) {
+      const h = m / 60 | 0, goal = shape[h] + rnd() * 4 - 2;
+      const dir = n < goal ? "IN" : n > 0 ? "OUT" : "IN";
+      n += dir === "IN" ? 1 : -1;
+      out.push({id: ++id, direction: dir, count_after: n, crossed_at: new Date(dayStart(day) + m * 6e4).toISOString()});
+    }
+    return days[day] = out;
+  }
+  const upTo = day => build(day).filter(c => Date.parse(c.crossed_at) <= Date.now());
+  const hourly = day => Array.from({length: 24}, (_, h) => h).filter(h => dayStart(day) + h * HOUR <= Date.now()).map(h => {
+    const a = dayStart(day) + h * HOUR, all = upTo(day), t = c => Date.parse(c.crossed_at);
+    const rows = all.filter(c => t(c) >= a && t(c) < a + HOUR), before = all.filter(c => t(c) < a).pop();
+    return {hour: h, entries: rows.filter(c => c.direction === "IN").length, exits: rows.filter(c => c.direction === "OUT").length,
+      peak: Math.max(0, before ? before.count_after : 0, ...rows.map(c => c.count_after))};
+  });
+  const back = n => new Date(Date.now() + OFFSET - n * 24 * HOUR).toISOString().slice(0, 10);
+  return {
+    room: async () => ({name: "Study Room", capacity: 20, current_count: (upTo(today()).pop() || {count_after: 0}).count_after, last_seen: new Date().toISOString()}),
+    crossings: async d => upTo(d), hourly: async d => hourly(d),
+    usual: async () => Array.from({length: 24}, (_, h) => { const p = [1,2,3,4,5,6,7].map(n => hourly(back(n))[h].peak);
+      return {hour: h, avg_peak: p.reduce((a, b) => a + b) / 7, days: 7}; })
+  };
+})();
+const data = demo ? sample : live;
+
+// ---- Charts -------------------------------------------------------------
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.append(e);
+  return e;
+}
+const niceMax = v => { for (const m of [4, 8, 12, 20, 40, 60, 80, 100, 200, 400, 800, 2000]) if (v <= m) return m; return Math.ceil(v / 1000) * 1000; };
+function frame(box, H, max, label) {
+  box.replaceChildren();
+  const W = Math.max(280, box.clientWidth), L = 30, R = 10, T = 16, B = 26;
+  const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label}, box);
+  const x = h => L + (W - L - R) * h / 24, y = v => H - B - (H - T - B) * v / max;
+  for (let i = 0; i <= 4; i += 2) {
+    const v = max * i / 4;
+    el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--line)"}, svg);
+    el("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end"}, svg, v);
+  }
+  for (let h = 0; h <= 24; h += 6) el("text", {x: x(h), y: H - 6, "text-anchor": h === 0 ? "start" : h === 24 ? "end" : "middle"}, svg, hourName(h));
+  const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; box.append(tip);
+  const show = (px, py, html) => { tip.hidden = false; tip.innerHTML = html;
+    const half = tip.offsetWidth / 2; tip.style.left = Math.min(W - half, Math.max(half, px)) + "px"; tip.style.top = py - 10 + "px"; };
+  return {svg, x, y, W, H, L, R, T, B, show, hide: () => tip.hidden = true};
+}
+function empty(box, text) { box.innerHTML = `<p class="quiet" style="padding:28px 0">${text}</p>`; }
+
+function drawLine(rows, day, capacity, before) {
+  const box = $("line");
+  if (!rows.length) return empty(box, "No crossings recorded on this day.");
+  const start = dayStart(day), end = Math.min(Date.now(), start + 24 * HOUR);
+  const max = niceMax(Math.max(capacity, ...rows.map(r => r.count_after)));
+  const f = frame(box, 260, max, `People inside through the day. Highest ${Math.max(...rows.map(r => r.count_after))}.`);
+  const pts = [{t: start, n: before}, ...rows.map(r => ({t: Date.parse(r.crossed_at), n: r.count_after}))];
+  const X = t => f.x((t - start) / HOUR);
+  let d = `M${X(pts[0].t)} ${f.y(pts[0].n)}`;
+  for (const p of pts.slice(1)) d += `H${X(p.t).toFixed(1)}V${f.y(p.n).toFixed(1)}`;
+  d += `H${X(end).toFixed(1)}`;
+  el("path", {d: d + `V${f.y(0)}H${X(start)}Z`, fill: "var(--wash)"}, f.svg);
+  el("line", {x1: f.L, x2: f.W - f.R, y1: f.y(capacity), y2: f.y(capacity), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4"}, f.svg);
+  el("text", {x: f.L + 6, y: f.y(capacity) + 16}, f.svg, `Full: ${capacity}`);
+  el("path", {d, fill: "none", stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round"}, f.svg);
+  const cross = el("line", {y1: f.T, y2: f.H - f.B, stroke: "var(--ink-2)", visibility: "hidden"}, f.svg);
+  const dot = el("circle", {r: 5, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden"}, f.svg);
+  const hit = el("rect", {x: f.L, y: 0, width: f.W - f.L - f.R, height: f.H, fill: "transparent"}, f.svg);
+  hit.addEventListener("pointermove", e => {
+    const t = start + ((e.clientX - box.getBoundingClientRect().left - f.L) / (f.W - f.L - f.R)) * 24 * HOUR;
+    if (t < start || t > end) return leave();
+    const n = pts.filter(p => p.t <= t).pop().n;
+    for (const [k, v] of [["x1", X(t)], ["x2", X(t)], ["visibility", "visible"]]) cross.setAttribute(k, v);
+    for (const [k, v] of [["cx", X(t)], ["cy", f.y(n)], ["visibility", "visible"]]) dot.setAttribute(k, v);
+    f.show(X(t), f.y(n), `<b>${n}</b> inside at ${clock(t)}`);
+  });
+  const leave = () => { f.hide(); cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+  hit.addEventListener("pointerleave", leave);
+}
+
+function drawBars(box, rows, value, label, unit) {
+  const top = Math.max(...rows.map(value), 0);
+  if (!top) return empty(box, "Nothing to show yet.");
+  const f = frame(box, 210, niceMax(top), label);
+  const slot = f.x(1) - f.x(0), w = Math.min(24, slot - 2), best = rows.find(r => value(r) === top);
+  for (const r of rows) {
+    const v = value(r), x = f.x(r.hour) + (slot - w) / 2, y = f.y(v), b = f.y(0), rad = Math.min(4, w / 2, b - y);
+    if (v > 0) el("path", {d: `M${x} ${b}V${y + rad}Q${x} ${y} ${x + rad} ${y}H${x + w - rad}Q${x + w} ${y} ${x + w} ${y + rad}V${b}Z`, fill: "var(--series)"}, f.svg);
+    if (r === best) el("text", {x: x + w / 2, y: y - 5, "text-anchor": "middle", class: "v"}, f.svg, +v.toFixed(1));
+    const hit = el("rect", {x: f.x(r.hour), y: f.T, width: slot, height: f.H - f.T - f.B, fill: "transparent"}, f.svg);
+    hit.addEventListener("pointerenter", () => f.show(x + w / 2, y, `<b>${+v.toFixed(1)}</b> ${unit}<br>${hourRange(r.hour)}`));
+    hit.addEventListener("pointerleave", f.hide);
+  }
+}
+const table = (t, head, rows) => t.innerHTML = `<thead><tr>${head.map((h, i) => `<th scope="col"${i ? ' class="n"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>` +
+  rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+
+// ---- Page ---------------------------------------------------------------
+const icons = {
+  QUIET: '<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="var(--good)"/><path d="M7 13.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="3"/></svg>',
+  BUSY: '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 1l13 23H0z" fill="var(--warning)"/><path d="M13 9v7M13 18.5v3" stroke="#191919" stroke-width="2.6"/></svg>',
+  FULL: '<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="var(--critical)"/><path d="M6 13h14" stroke="#fff" stroke-width="4"/></svg>'
+};
+let last = {}, busy = false;
+
+function drawNow(room, usual) {
+  const n = room.current_count, cap = room.capacity, pct = Math.round(n * 100 / cap);
+  const seen = room.last_seen ? Date.parse(room.last_seen) : 0, online = Date.now() - seen < 90e3;
+  const status = n >= cap ? "FULL" : pct >= (cfg.busyPercent || 60) ? "BUSY" : "QUIET";
+  $("room").textContent = room.name;
+  document.title = `${n} inside · ${room.name}`;
+  $("count").textContent = n;
+  $("count").className = n > 99 ? "long" : "";
+  $("status").innerHTML = icons[status] + {QUIET: "Quiet", BUSY: "Busy", FULL: "Full"}[status];
+  const free = Math.max(0, cap - n);
+  let advice = free ? `${free} ${free === 1 ? "place" : "places"} free.` : "No places free right now.";
+  if (status !== "QUIET" && usual && usual.length) {
+    const nowH = new Date(Date.now() + OFFSET).getUTCHours();
+    const next = usual.filter(u => u.hour > nowH && u.avg_peak * 100 / cap < (cfg.busyPercent || 60))[0];
+    if (next) advice += ` It is usually quieter from ${hourName(next.hour)}.`;
+  }
+  $("advice").textContent = advice;
+  $("device").textContent = online ? "Device online" : seen ? `Device offline. Last update ${new Date(seen).toLocaleDateString("en-MY", {timeZone: TZ, day: "numeric", month: "short"})}, ${clock(seen)}` : "Device has not connected yet";
+  $("full").textContent = `${pct}% full, ${n} of ${cap} places taken`;
+  const dots = cap <= 60;
+  $("seats").hidden = !dots; $("meter").hidden = dots;
+  if (dots) {
+    while ($("seats").children.length < cap) $("seats").append(document.createElement("i"));
+    while ($("seats").children.length > cap) $("seats").lastChild.remove();
+    [...$("seats").children].forEach((s, i) => s.className = i < n ? "on" : "");
+  } else $("meter").firstElementChild.style.width = Math.min(100, pct) + "%";
+}
+
+function drawDay({rows, hourly, usual, room, day}) {
+  $("dayTitle").textContent = day === today() ? "Today" : new Date(dayStart(day)).toLocaleDateString("en-MY", {timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric"});
+  $("tIn").textContent = rows.filter(r => r.direction === "IN").length;
+  $("tOut").textContent = rows.filter(r => r.direction === "OUT").length;
+  const peak = rows.reduce((a, b) => !a || b.count_after > a.count_after ? b : a, null);
+  $("tPeak").textContent = peak ? peak.count_after : 0;
+  $("tPeakAt").textContent = peak && peak.count_after ? "at " + clock(peak.crossed_at) : "";
+  const top = hourly.reduce((a, b) => !a || b.entries > a.entries ? b : a, null);
+  $("tHour").textContent = top && top.entries ? hourName(top.hour) : "–";
+  $("tHourN").textContent = top && top.entries ? `${top.entries} ${top.entries === 1 ? "entry" : "entries"}` : "";
+  const f = rows[0], before = f ? (f.direction === "IN" ? f.count_after - 1 : f.direction === "OUT" ? f.count_after + 1 : 0) : 0;
+  drawLine(rows, day, room.capacity, Math.max(0, before));
+  drawBars($("bars"), hourly, r => r.entries, "Entries per hour", "entries");
+  table($("barsT"), ["Hour", "Entries", "Exits", "Most inside"], hourly.map(r => [hourRange(r.hour), r.entries, r.exits, r.peak]));
+  const days = Math.max(0, ...usual.map(u => u.days));
+  $("usualNote").textContent = days ? `Average of each hour's highest headcount, last 7 days (${days} ${days === 1 ? "day" : "days"} with data)` : "Average of each hour's highest headcount, last 7 days";
+  drawBars($("usual"), usual, r => +r.avg_peak, "Usual busy hours", "people on average");
+  table($("usualT"), ["Hour", "Average highest headcount"], usual.map(r => [hourRange(r.hour), (+r.avg_peak).toFixed(1)]));
+  const names = {IN: "Walked in", OUT: "Walked out", RESET: "Count reset to 0"};
+  if (rows.length) table($("log"), ["Time", "Crossing", "People inside"], rows.slice(-50).reverse().map(r => [clock(r.crossed_at, true), names[r.direction], r.count_after]));
+  else empty($("log"), "No crossings recorded on this day.");
+}
+
+function notice(html) { $("notice").hidden = !html; $("notice").innerHTML = html || ""; }
+
+async function refresh(force) {
+  if (busy) return; busy = true;
+  const day = $("day").value || today();
+  try {
+    const room = await data.room();
+    if (!room) throw new Error(`Room "${cfg.room}" is not in the database`);
+    const stamp = JSON.stringify([day, room.current_count, room.capacity, Math.floor(Date.now() / 60e3)]);
+    if (force || stamp !== last.stamp) {
+      const [rows, hourly, usual] = await Promise.all([data.crossings(day), data.hourly(day), data.usual()]);
+      last = {stamp, rows, hourly, usual, room, day};
+      drawDay(last);
+    }
+    drawNow(room, last.usual);
+    notice(demo ? "<b>Sample data.</b> These numbers are made up to show the layout. Remove <code>?demo</code> from the address to see your device." : "");
+  } catch (e) {
+    notice(`<b>Cannot load the data.</b> ${esc(e.message)}. Trying again every 3 seconds.`);
+  }
+  busy = false;
+  if ((($("day").value) || today()) !== day) refresh(true);
+}
+
+$("day").value = $("day").max = today();
+$("day").addEventListener("change", () => refresh(true));
+let resizing; addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => last.rows && drawDay(last), 150); });
+if (!demo && !(cfg.url && cfg.key)) {
+  $("device").textContent = "Not connected";
+  notice('<b>Not connected to a database yet.</b> Fill in <code>config.js</code> with your Supabase URL and publishable key, or <a href="?demo">open the page with sample data</a>.');
+} else { refresh(true); setInterval(refresh, 3000); }
+})();
+</script>
+</body>
+</html>
