@@ -27,7 +27,6 @@ flowchart TB
   subgraph Device
     E[ESP32<br/>finds the direction, keeps the count,<br/>queues up to 200 crossings]
     O[OLED screen]
-    Z[Buzzer, optional]
   end
   subgraph Cloud [Cloud: Supabase]
     F[Write functions<br/>check the device key]
@@ -40,7 +39,6 @@ flowchart TB
   A --> E
   B --> E
   E --> O
-  E --> Z
   E -- "Wi-Fi, HTTPS, JSON" --> F
   F --> T
   T --> N
@@ -62,20 +60,20 @@ flowchart TB
 - NodeMCU-ESP32S board and a micro USB data cable
 - 2 × IR obstacle sensor modules
 - 0.96" OLED display, 128×64, I2C, SSD1306 (optional)
-- Buzzer (optional)
 - Breadboard and jumper wires
 
-![Wiring diagram](images/wiring.png)
+![Breadboard wiring of the ESP32, the two IR sensors and the OLED](images/wiring-breadboard.png)
 
 | Part | Pin | ESP32 |
 | --- | --- | --- |
 | IR sensor A (outside) | OUT | GPIO26 |
 | IR sensor B (inside) | OUT | GPIO27 |
-| Buzzer | I/O | GPIO32 |
 | OLED | SDA | GPIO21 |
 | OLED | SCL | GPIO22 |
 | All parts | VCC | 3V3 |
 | All parts | GND | GND |
+
+The sketch also has code for a buzzer on GPIO32. This prototype has no buzzer, so that code is unused.
 
 Power everything from **3V3, not 5V**. A 5 V signal can damage the ESP32 pins.
 
