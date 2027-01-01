@@ -8,7 +8,9 @@ Two infrared sensors at the doorway detect the direction of each person. No came
 
 **[Open the live dashboard](https://vonakym.github.io/CPC357-Project-occupancy-counter/)** · **[Read the project manual (PDF)](https://vonakym.github.io/CPC357-Project-occupancy-counter/manual.pdf)**
 
-<!-- Promo video link goes here -->
+[![Watch the promo video](docs/promo.jpg)](https://vonakym.github.io/CPC357-Project-occupancy-counter/promo.mp4)
+
+**[Watch the promo video](https://vonakym.github.io/CPC357-Project-occupancy-counter/promo.mp4)** (45 seconds). The dashboard in the video shows sample data.
 
 | Prototype (cardboard scale model) | Live dashboard |
 | --- | --- |
@@ -54,7 +56,7 @@ flowchart TB
 | --- | --- |
 | `firmware/occupancy_counter` | ESP32 code (Arduino) |
 | `database/setup.sql` | Tables, security rules and analytics functions |
-| `docs` | Web dashboard and project manual (GitHub Pages serves this folder) |
+| `docs` | Web dashboard, project manual and promo video (GitHub Pages serves this folder) |
 | `images` | Pictures used in this README and the report |
 
 ## Hardware
