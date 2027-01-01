@@ -178,7 +178,8 @@ int callCloud(const char* function, const String& json, String* reply = nullptr)
   http.addHeader("Content-Type", "application/json");
   http.addHeader("apikey", SUPABASE_KEY);
   int code = http.POST(json);
-  String body = code > 0 ? http.getString() : "";
+  // 204 means "saved, no reply text". Reading a reply then would wait forever.
+  String body = (code > 0 && code != 204) ? http.getString() : "";
   if (code < 200 || code >= 300) Serial.printf("Cloud error %d %s\n", code, body.c_str());
   if (reply) *reply = body;
   http.end();

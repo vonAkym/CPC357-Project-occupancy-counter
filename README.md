@@ -6,12 +6,46 @@ Counts how many people are inside a shared room and shows it live on a web page,
 
 Two infrared sensors at the doorway detect the direction of each person. No camera is used and no personal data is stored.
 
-```
-IR sensor A ─┐
-             ├─> ESP32 ──Wi-Fi (HTTPS)──> Supabase database ──> Web dashboard
-IR sensor B ─┘     │
-                   ├─> OLED screen (count and status)
-                   └─> Buzzer (one beep per person)
+**[Open the live dashboard](https://vonakym.github.io/CPC357-Project-occupancy-counter/)**
+
+| Prototype (cardboard scale model) | Live dashboard |
+| --- | --- |
+| ![Scale model of the study room with the sensors and the OLED screen at the entrance](images/prototype.jpg) | ![Dashboard showing 2 people inside, the daily totals and the charts](images/dashboard.jpg) |
+
+## Contents
+
+[Architecture](#architecture) · [Folders](#folders) · [Hardware](#hardware) · [Requirements](#requirements) · [Setup](#setup) · [How it works](#how-it-works) · [Test results](#test-results) · [Troubleshooting](#troubleshooting) · [Known limits](#known-limits)
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph Sensing
+    A[IR sensor A<br/>outside]
+    B[IR sensor B<br/>inside]
+  end
+  subgraph Device
+    E[ESP32<br/>finds the direction, keeps the count,<br/>queues up to 200 crossings]
+    O[OLED screen]
+    Z[Buzzer, optional]
+  end
+  subgraph Cloud [Cloud: Supabase]
+    F[Write functions<br/>check the device key]
+    T[(rooms, crossings)]
+    N[Analytics functions<br/>hourly_summary, busy_hours]
+  end
+  subgraph Application
+    D[Web dashboard<br/>GitHub Pages]
+  end
+  A --> E
+  B --> E
+  E --> O
+  E --> Z
+  E -- "Wi-Fi, HTTPS, JSON" --> F
+  F --> T
+  T --> N
+  T -- "read only, every 3 s" --> D
+  N -- "read only" --> D
 ```
 
 ## Folders
@@ -21,6 +55,7 @@ IR sensor B ─┘     │
 | `firmware/occupancy_counter` | ESP32 code (Arduino) |
 | `database/setup.sql` | Tables, security rules and analytics functions |
 | `docs` | Web dashboard (GitHub Pages serves this folder) |
+| `images` | Pictures used in this README and the report |
 
 ## Hardware
 
@@ -29,6 +64,8 @@ IR sensor B ─┘     │
 - 0.96" OLED display, 128×64, I2C, SSD1306 (optional)
 - Buzzer (optional)
 - Breadboard and jumper wires
+
+![Wiring diagram](images/wiring.png)
 
 | Part | Pin | ESP32 |
 | --- | --- | --- |
@@ -42,24 +79,33 @@ IR sensor B ─┘     │
 
 Power everything from **3V3, not 5V**. A 5 V signal can damage the ESP32 pins.
 
-Place the two sensors 10 to 15 cm apart along the walking path, facing across the doorway. Turn the screw on each sensor until its light comes on only when someone is in front of it.
+At a real doorway, place the two sensors 10 to 15 cm apart along the walking path, facing across the opening. In the scale model they sit on each side of the front wall. Turn the screw on each sensor until its light comes on only when someone is in front of it.
 
 ## Requirements
 
-- [Arduino IDE 2](https://www.arduino.cc/en/software)
-- Board package: **esp32 by Espressif Systems** (tested by compiling with 3.0.7)
-- Libraries: **Adafruit SSD1306** and **Adafruit GFX Library** (accept the dependencies when asked)
-- A free [Supabase](https://supabase.com) project
-- A 2.4 GHz Wi-Fi network. The ESP32 cannot use 5 GHz.
+| Dependency | Used for |
+| --- | --- |
+| [Arduino IDE 2](https://www.arduino.cc/en/software) | Compiling and uploading the ESP32 code |
+| Board package **esp32 by Espressif Systems** (compiled with 3.0.7) | ESP32 support. It includes `WiFi`, `WiFiClientSecure`, `HTTPClient` and `Wire` |
+| Library **Adafruit SSD1306** | OLED screen |
+| Library **Adafruit GFX Library** | Text on the OLED screen |
+| A free [Supabase](https://supabase.com) project | Cloud database, API and analytics |
+| A 2.4 GHz Wi-Fi network | The ESP32 cannot use 5 GHz |
 
-The dashboard is one HTML file with no packages to install.
+Accept the extra dependencies when Arduino IDE asks. The dashboard is one HTML file with no packages to install.
 
 ## Setup
+
+Get the code first:
+
+```
+git clone https://github.com/vonAkym/CPC357-Project-occupancy-counter.git
+```
 
 ### 1. Database
 
 1. Create a project in Supabase.
-2. Open `database/setup.sql`. In section 2, change the room name and capacity.
+2. Open `database/setup.sql`. In section 2, change the room name and capacity. The prototype uses a capacity of 5.
 3. In Supabase, open **SQL Editor**, paste the whole file and select **Run**.
 4. Copy the **DEVICE_KEY** shown in the result. It is shown only once.
 5. Copy the project URL and the **publishable** key from the project's API settings.
@@ -90,8 +136,51 @@ To see the layout without a device, add `?demo` to the address. Those numbers ar
 - **Security:** the public can only read. Every write needs the device key, and the database stores only its hash.
 - **Analytics:** the database calculates entries, exits and highest headcount per hour, and the usual busy hours over 7 days.
 
+### Message from the ESP32
+
+Each crossing is one HTTPS request to `/rest/v1/rpc/log_crossing`:
+
+```json
+{
+  "p_room": "main",
+  "p_key": "your device key",
+  "p_event_id": "5f3a91c2-12",
+  "p_direction": "IN",
+  "p_count": 3,
+  "p_seconds_ago": 0
+}
+```
+
+`p_event_id` stops a retried upload from being saved twice. `p_seconds_ago` keeps the original time when the upload was delayed.
+
+## Test results
+
+Measured on 1 January 2027 with the scale model and a room capacity of 5.
+
+| Test | Result |
+| --- | --- |
+| 12 recorded crossings (6 in, 6 out), moved through by hand | 12 of 12 correct on the OLED and the dashboard |
+| Upload with a wrong device key | Refused: `Wrong room or device key` |
+| Writing to the `crossings` table without the key | Refused: `permission denied` |
+| Reading as the public | Allowed, as designed |
+
+The model shows that the counting logic and the cloud link work. It does not measure accuracy with real people at a full-size door. The data stored for that day also includes bench testing, which is why the peak is above the capacity.
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| OLED shows `LOCAL` and never `ONLINE` | Check the Wi-Fi name and password, and use a 2.4 GHz network. Serial Monitor prints the error |
+| `Cloud error 403` or `Wrong room or device key` | The key in `secrets.h` is not the latest one. Running `setup.sql` again makes a new key |
+| `OLED not found` | Check SDA and SCL, then try address `0x3D` |
+| Count goes the wrong way | Swap the OUT wires of sensors A and B |
+| `A sensor has been blocked for 5 seconds` | Turn the blue screw until the light is off when nothing is in front |
+| Upload fails in Arduino IDE | Use a data cable, pick the right port, and hold **BOOT** while it connects |
+| Dashboard shows `Device offline` | The ESP32 has not reached the cloud recently. Check its power and Wi-Fi |
+
 ## Known limits
 
+- The prototype is a scale model. A real doorway still has to be tested.
 - Two people walking side by side are counted as one.
 - The IR sensors detect up to about 30 cm, so the doorway or gate must be narrow.
 - The count returns to 0 after a power cut.

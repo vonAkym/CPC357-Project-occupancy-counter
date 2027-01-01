@@ -37,7 +37,7 @@ create table if not exists private.device_keys (
 -- 2. Your room: change the name and capacity here ------------------------
 
 insert into public.rooms (id, name, capacity)
-values ('main', 'Study Room', 20)
+values ('main', 'Study Room', 5)
 on conflict (id) do update set name = excluded.name, capacity = excluded.capacity;
 
 -- 3. Security: anyone may read, nobody may write directly ----------------
