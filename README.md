@@ -6,7 +6,9 @@ Counts how many people are inside a shared room and shows it live on a web page,
 
 Two infrared sensors at the doorway detect the direction of each person. No camera is used and no personal data is stored.
 
-**[Open the live dashboard](https://vonakym.github.io/CPC357-Project-occupancy-counter/)**
+**[Open the live dashboard](https://vonakym.github.io/CPC357-Project-occupancy-counter/)** · **[Read the project manual (PDF)](https://vonakym.github.io/CPC357-Project-occupancy-counter/manual.pdf)**
+
+<!-- Promo video link goes here -->
 
 | Prototype (cardboard scale model) | Live dashboard |
 | --- | --- |
@@ -52,7 +54,7 @@ flowchart TB
 | --- | --- |
 | `firmware/occupancy_counter` | ESP32 code (Arduino) |
 | `database/setup.sql` | Tables, security rules and analytics functions |
-| `docs` | Web dashboard (GitHub Pages serves this folder) |
+| `docs` | Web dashboard and project manual (GitHub Pages serves this folder) |
 | `images` | Pictures used in this README and the report |
 
 ## Hardware
