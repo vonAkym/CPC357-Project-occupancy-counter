@@ -171,7 +171,7 @@ The model shows that the counting logic and the cloud link work. It does not mea
 | Problem | What to check |
 | --- | --- |
 | OLED shows `LOCAL` and never `ONLINE` | Check the Wi-Fi name and password, and use a 2.4 GHz network. Serial Monitor prints the error |
-| `Cloud error 403` or `Wrong room or device key` | The key in `secrets.h` is not the latest one. Running `setup.sql` again makes a new key |
+| `Cloud error 401` or `403` with `Wrong room or device key` | The key in `secrets.h` is not the latest one. Running `setup.sql` again makes a new key |
 | `OLED not found` | Check SDA and SCL, then try address `0x3D` |
 | Count goes the wrong way | Swap the OUT wires of sensors A and B |
 | `A sensor has been blocked for 5 seconds` | Turn the blue screw until the light is off when nothing is in front |
