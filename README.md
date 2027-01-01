@@ -130,7 +130,7 @@ To see the layout without a device, add `?demo` to the address. Those numbers ar
 
 ## How it works
 
-- **Direction:** A then B means someone walked in. B then A means someone walked out. If only one sensor is triggered, the person turned back and nothing is counted.
+- **Direction:** A then B means someone walked in. B then A means someone walked out. If only one sensor is triggered, and not the other within 1.5 seconds, the person turned back and nothing is counted.
 - **No missed people:** one ESP32 core reads the sensors and the other handles the network, so a slow connection does not stop the counting.
 - **Wi-Fi loss:** up to 200 crossings wait in memory and are sent with their original time when the connection returns.
 - **Security:** the public can only read. Every write needs the device key, and the database stores only its hash.
@@ -160,6 +160,9 @@ Measured on 1 January 2027 with the scale model and a room capacity of 5.
 | Test | Result |
 | --- | --- |
 | 12 recorded crossings (6 in, 6 out), moved through by hand | 12 of 12 correct on the OLED and the dashboard |
+| Time from the OLED to the dashboard, average of the 12 crossings | About 3 seconds (1 to 4 seconds), read from two videos, give or take 1 second |
+| 1 entry and 1 exit made at start-up, before the Wi-Fi had connected | Both stored with their original times, sent about 6 seconds later |
+| Device unplugged | Dashboard showed `Device offline`. The time was not measured |
 | Upload with a wrong device key | Refused: `Wrong room or device key` |
 | Writing to the `crossings` table without the key | Refused: `permission denied` |
 | Reading as the public | Allowed, as designed |
